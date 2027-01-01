@@ -1,0 +1,41 @@
+# Render Blueprint template for Qless (Day 1 Foundation)
+# Do NOT put real secret values in this file.
+# Enter DATABASE_URL, JWT_SECRET, and CLIENT_ORIGIN manually in Render Dashboard.
+# Review current Render plan pricing before creating any resources.
+
+services:
+  - type: web
+    name: qless-server
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm ci && npm run build:server
+    startCommand: node server/dist/index.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+
+  - type: web
+    name: qless-client
+    runtime: static
+    rootDir: .
+    buildCommand: npm ci && npm run build:client
+    staticPublishPath: client/dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
