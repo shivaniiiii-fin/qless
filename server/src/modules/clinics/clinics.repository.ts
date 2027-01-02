@@ -49,6 +49,7 @@ function mapClinicRow(row: ClinicRow): Clinic {
 
 export interface ClinicsRepository {
   findById(clinicId: string): Promise<Clinic | null>;
+  findBySlug(slug: string): Promise<Clinic | null>;
   updateById(clinicId: string, input: UpdateClinicInput): Promise<Clinic | null>;
 }
 
@@ -58,6 +59,16 @@ export function createPgClinicsRepository(db: DbClient): ClinicsRepository {
       const result = await db.query<ClinicRow>(
         `SELECT * FROM clinics WHERE id = $1`,
         [clinicId],
+      );
+      const row = result.rows[0];
+      return row ? mapClinicRow(row) : null;
+    },
+
+    async findBySlug(slug: string): Promise<Clinic | null> {
+      const normalized = slug.trim().toLowerCase();
+      const result = await db.query<ClinicRow>(
+        `SELECT * FROM clinics WHERE slug = $1 AND is_active = TRUE`,
+        [normalized],
       );
       const row = result.rows[0];
       return row ? mapClinicRow(row) : null;
