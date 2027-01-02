@@ -36,6 +36,16 @@ import { createStaffService } from './modules/staff/staff.service.js';
 import { createStaffRouter } from './modules/staff/staff.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import {
+  createPgQueuesRepository,
+  type QueuesRepository,
+} from './modules/queues/queues.repository.js';
+import { createQueuesService } from './modules/queues/queues.service.js';
+import {
+  createPublicQueueRouter,
+  createQueueEntriesRouter,
+  createQueuesRouter,
+} from './modules/queues/queues.routes.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -44,7 +54,10 @@ export interface AppDependencies {
   departmentsRepo: DepartmentsRepository;
   doctorsRepo: DoctorsRepository;
   staffRepo: StaffRepository;
+  queuesRepo: QueuesRepository;
   passwordSaltRounds?: number;
+  qrRateLimitMax?: number;
+  statusRateLimitMax?: number;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -88,6 +101,12 @@ export function createApp(deps: AppDependencies): Express {
     jwtSecret: deps.config.jwtSecret,
     jwtExpiresIn: deps.config.jwtExpiresIn,
   });
+  const queuesService = createQueuesService(
+    deps.queuesRepo,
+    deps.clinicsRepo,
+    deps.doctorsRepo,
+    deps.departmentsRepo,
+  );
 
   app.use('/api/v1/health', createHealthRouter(deps.dbChecker));
   app.use(
@@ -104,6 +123,18 @@ export function createApp(deps: AppDependencies): Express {
   );
   app.use('/api/v1/doctors', createDoctorsRouter(requireAuth, doctorsService));
   app.use('/api/v1/staff', createStaffRouter(requireAuth, staffService));
+  app.use('/api/v1/queues', createQueuesRouter(requireAuth, queuesService));
+  app.use(
+    '/api/v1/queue-entries',
+    createQueueEntriesRouter(requireAuth, queuesService),
+  );
+  app.use(
+    '/api/v1/public',
+    createPublicQueueRouter(queuesService, {
+      qrRateLimitMax: deps.qrRateLimitMax,
+      statusRateLimitMax: deps.statusRateLimitMax,
+    }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
@@ -122,5 +153,6 @@ export function createProductionApp(
     departmentsRepo: createPgDepartmentsRepository(db),
     doctorsRepo: createPgDoctorsRepository(db),
     staffRepo: createPgStaffRepository(db),
+    queuesRepo: createPgQueuesRepository(db),
   });
 }
