@@ -30,6 +30,7 @@ describe('GET /api/v1/health', () => {
       departmentsRepo: emptyRepo,
       doctorsRepo: emptyRepo,
       staffRepo: emptyRepo,
+      queuesRepo: emptyRepo,
     });
 
     const res = await request(app).get('/api/v1/health');

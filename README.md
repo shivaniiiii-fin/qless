@@ -2,7 +2,7 @@
 
 Real-time clinic queue management and waiting-time estimation.
 
-> **Status:** Day 1 — Project foundation, PostgreSQL schema & migrations, staff authentication, role-based access control (RBAC), and clinic-level tenant isolation.
+> **Status:** Day 2 — Daily queues, transaction-safe token allocation, receptionist walk-in registration, in-clinic QR self-registration, secure hashed patient status tokens, audited consultation lifecycle, receptionist desk, doctor console, and patient status screens.
 
 ## Source of Truth
 

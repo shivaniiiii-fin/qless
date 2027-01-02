@@ -84,7 +84,25 @@ erDiagram
 
 - `consultation_fee_display` is informational text/amount shown to patients (`"Consultation fee is payable directly at the clinic reception counter."`). No online payments or financial transactions are stored.
 - No diagnosis or medical-record columns exist anywhere in the schema.
-- Future Day 2 tables (`queues`, `queue_entries`, `queue_events`, `payment_confirmations`) will be added as new incremental migrations.
+
+## Day 2 Tables Implemented in `002_daily_queues_and_entries.sql`
+
+| Table | Purpose | Key Constraints & Indexes |
+| --- | --- | --- |
+| `queues` | Daily queue instance scoped to a clinic + doctor + date, tracking `token_prefix`, `last_token_number`, `status` (`open`/`paused`/`closed`), and `is_doctor_available`. | `UNIQUE (clinic_id, doctor_id, queue_date)`, composite FK `(doctor_id, clinic_id) REFERENCES doctor_clinics(doctor_id, clinic_id) ON DELETE RESTRICT`, index on `(clinic_id, queue_date DESC)` |
+| `queue_entries` | Walk-in and in-clinic QR walk-in entries with **separate** `arrival_status`, `payment_status`, `eligibility_status`, `consultation_status`, `priority_order`, server timestamps, `patient_access_token_hash`, `idempotency_key`, and `is_ml_reliable`. | `UNIQUE (queue_id, token_number)`, `UNIQUE (queue_id, token_code)`, `UNIQUE (queue_id, idempotency_key)`, `UNIQUE (patient_access_token_hash)`, ordering index on `(queue_id, eligibility_status, consultation_status, priority_order DESC, eligible_at ASC, token_number ASC)` |
+| `payment_confirmations` | Staff operational record confirming the clinic received the consultation fee directly. Not a payment gateway transaction. | `UNIQUE (queue_entry_id)`, FK to `clinics`, `queue_entries`, and `users` |
+| `queue_events` | Append-only audit log storing actor, `actor_type`, `event_type`, `previous_state` (JSONB), `new_state` (JSONB), `reason`, `is_ml_reliable`, and server `recorded_at`. | Indexes on `(queue_entry_id, recorded_at ASC)` and `(clinic_id, queue_id, recorded_at DESC)` |
+
+### Queue Lifecycle & Transaction Safety
+
+- **Distinct facts:** `source` (`walk_in` | `qr_walk_in`), `arrival_status` (`not_arrived` | `arrived` | `expired`), `payment_status` (`not_required` | `pending` | `confirmed`), `eligibility_status` (`pending` | `eligible` | `removed`), and `consultation_status` (`waiting` | `called` | `in_consultation` | `completed` | `cancelled` | `no_show`).
+- **Allowed consultation transitions:** `waiting → called | cancelled | no_show`, `called → in_consultation | waiting | cancelled | no_show`, `in_consultation → completed | cancelled`. `completed`, `cancelled`, and `no_show` are terminal.
+- **Token allocation:** Runs inside a PostgreSQL transaction locking the `queues` row with `FOR UPDATE`. `idempotency_key` is checked before incrementing `last_token_number` so retries never burn tokens.
+- **Call next:** Uses `FOR UPDATE SKIP LOCKED` ordered by `priority_order DESC, eligible_at ASC, token_number ASC`.
+- **Historical preservation:** Records are never deleted. Timestamp corrections preserve the original value in `queue_events.previous_state` and mark `is_ml_reliable = FALSE`.
+
+*Deferred to Days 3–4:* Remote joining fields/requests, waiting-room display credentials, and `prediction_history`.
 
 ## Migration Procedure
 

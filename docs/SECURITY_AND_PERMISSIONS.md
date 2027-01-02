@@ -34,6 +34,14 @@
 
 - Every protected service receives `req.auth` derived from the verified JWT — never from a client-supplied `clinicId` in the request body or query string.
 - Cross-clinic department associations are blocked at **two layers**: the service checks clinic ownership, and PostgreSQL enforces a composite foreign key `(department_id, clinic_id) REFERENCES departments(id, clinic_id)`.
-- Single-record cross-clinic reads/mutations return `404` on `/departments`, `/doctors`, and `/staff` so attackers cannot enumerate IDs belonging to other clinics.
-- **Known Day 1 limitation:** Rate limiting on `/auth/login`, account bootstrap/CLI seeding, and refresh/revocation token lists are not yet implemented. Add rate limiting before exposing public patient routes on Day 2.
+- Single-record cross-clinic reads/mutations return `404` on `/departments`, `/doctors`, `/staff`, `/queues`, and `/queue-entries` so attackers cannot enumerate IDs belonging to other clinics.
+- **Doctor scoping (Day 2):** Linked doctors can view, toggle availability, call next, start, and complete **only** their own assigned queue (`403` otherwise). Only `admin` and `receptionist` may open queues, register walk-ins, confirm arrival/payment, cancel, mark no-show, override priority, or correct timestamps.
+- **Public QR & patient token security (Day 2):**
+  - Patient access tokens use 32 random bytes (`crypto.randomBytes(32).toString('base64url')`). Only the **SHA-256 hash** is stored in `queue_entries.patient_access_token_hash`; the raw token is returned once on creation and never replayed on idempotent retries.
+  - Sequential database IDs are never used as patient credentials.
+  - `GET /api/v1/public/patient-status/:accessToken` returns only that token's own safe status — never patient phone numbers, display names, or other patients' records.
+  - `GET /api/v1/public/clinics/:clinicSlug` exposes only safe clinic metadata and open doctor queues (zero patient data).
+  - Fixed-window in-memory rate limits protect public QR registration (`15 req/min/IP`) and status checks (`60 req/min/IP`).
+- **Audit integrity:** Overrides and timestamp corrections require a mandatory `reason` (min 3 chars), preserve original state in append-only `queue_events`, and set `is_ml_reliable = false`.
+- **Known limitation:** Login rate limiting, account bootstrap CLI, refresh/revocation token lists, and distributed rate limiting remain out of scope for Day 2.
 - **Secret handling:** `.env`, keys, dumps, and ML artifacts are ignored via `.gitignore`. Only placeholder names live in `.env.example`.
