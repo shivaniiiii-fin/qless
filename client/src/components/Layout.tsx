@@ -22,7 +22,7 @@ export function Layout({ user, onLogout, children }: LayoutProps) {
                 Qless
               </span>
               <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
-                Day 1 Foundation
+                Day 2 Core Queue
               </span>
             </div>
           </div>

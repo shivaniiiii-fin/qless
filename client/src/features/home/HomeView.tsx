@@ -23,10 +23,11 @@ export function HomeView({
           Real-time clinic queue management
         </h1>
         <p className="mt-2 text-slate-600 max-w-2xl">
-          This Day 1 build establishes the Qless web shell, Express API,
-          PostgreSQL schema migrations, clinic-doctor relationships, staff
-          authentication, and clinic-level access isolation. Queue registration
-          and live waiting-time workflows begin on Day 2.
+          Qless manages daily walk-in clinic queues with transaction-safe token
+          allocation, in-clinic QR self-registration, separate arrival and
+          payment confirmation, audited consultation updates, and deterministic
+          waiting-time estimates. Real-time Socket.IO updates, remote joining,
+          and ML prediction begin on Days 3–4.
         </p>
       </div>
 
